@@ -17,6 +17,12 @@
   --blue:#2563eb;--gold:#d97706;--text:#1e293b;--muted:#94a3b8;
   --label:#64748b;--shadow:rgba(0,0,0,.1);
 }
+:root[data-theme="gold"] {
+  --bg:#100d09;--surface:#181209;--card:#20180d;--border:#3a2c15;
+  --accent:#4ade80;--accent-dim:#1a3d2b;--red:#f87171;--red-dim:#3d1a1a;
+  --blue:#3b9eff;--gold:#f5b942;--text:#f0e6d2;--muted:#a8926b;
+  --label:#c9ac78;--shadow:rgba(0,0,0,.5);
+}
 *{box-sizing:border-box;margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font-family:'Sarabun','Segoe UI',Arial,sans-serif;font-size:14px;min-height:100vh;transition:background .2s,color .2s}
 ::-webkit-scrollbar{width:5px;height:5px}
@@ -389,7 +395,7 @@ tr:hover td{background:rgba(255,255,255,.02)}
         </div>
         <input type="hidden" id="f-date">
       </div>
-      <div class="form-group"><label>Symbol</label><input type="text" id="f-symbol" placeholder="XAUUSD…" style="text-transform:uppercase" oninput="calcAutoPnL()"></div>
+      <div class="form-group"><label>Symbol</label><input type="text" id="f-symbol" placeholder="XAUUSD…" list="tv-list" style="text-transform:uppercase" oninput="calcAutoPnL()"></div>
       <div class="form-group">
         <label data-i18n="lbl_dir">ทิศทาง</label>
         <div class="dir-group">
@@ -528,12 +534,10 @@ tr:hover td{background:rgba(255,255,255,.02)}
     <div class="table-header">
       <h2>ประวัติการเทรด</h2>
       <div class="table-controls">
-        <button class="btn-sm" onclick="importCSV()"><span data-i18n="btn_import">⬆ Import CSV</span></button>
-        <button class="btn-sm" onclick="importExcel()" style="color:var(--gold)">⬆ Import Excel</button>
+        <button class="btn-sm" onclick="importExcel()" style="color:var(--gold)">⬆ นำเข้าข้อมูล</button>
         <button class="btn-sm" onclick="openExportModal()" style="color:var(--accent)"><span data-i18n="btn_export">⬇ Export…</span></button>
         <button class="btn-sm" onclick="clearAll()" style="color:var(--red)"><span data-i18n="btn_delall">🗑 ลบทั้งหมด</span></button>
-        <input type="file" id="import-file" accept=".csv" style="display:none" onchange="onImportFile(this)">
-        <input type="file" id="import-excel-file" accept=".xlsx,.xls" style="display:none" onchange="onImportExcelFile(this)">
+        <input type="file" id="import-excel-file" accept=".xlsx,.xls,.csv" style="display:none" onchange="onImportExcelFile(this)">
       </div>
     </div>
     <div class="filter-row">
@@ -866,6 +870,56 @@ tr:hover td{background:rgba(255,255,255,.02)}
       </label>
       <div id="e-shot-preview" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px"></div>
     </div>
+    <div class="collapse-header" style="margin-bottom:4px" onclick="toggleCollapse('e-tech-body','e-tech-icon')">
+      <span style="color:var(--blue)">🎯 เทคนิค (SMC + Elliott Wave) — ใส่ตอนนี้หรือย้อนหลังก็ได้</span><span id="e-tech-icon">▼</span>
+    </div>
+    <div class="collapse-body open" id="e-tech-body" style="margin-bottom:14px">
+      <div class="form-grid" style="margin-top:8px">
+        <div class="form-group"><label>Market Structure</label>
+          <select id="e-ms"><option value="">— เลือก —</option>
+            <option>BOS (Break of Structure)</option><option>CHoCH (Change of Character)</option>
+            <option>Inducement</option><option>Range / Consolidation</option></select></div>
+        <div class="form-group"><label>Order Block</label>
+          <select id="e-ob"><option value="">— เลือก —</option>
+            <option>Bullish OB</option><option>Bearish OB</option>
+            <option>Breaker Block</option><option>ไม่มี</option></select></div>
+        <div class="form-group"><label>FVG / Imbalance</label>
+          <select id="e-fvg"><option value="">— เลือก —</option>
+            <option>Bullish FVG</option><option>Bearish FVG</option><option>ไม่มี</option></select></div>
+        <div class="form-group"><label>Liquidity</label>
+          <select id="e-liq"><option value="">— เลือก —</option>
+            <option>Sell-Side Liquidity ถูกเก็บ</option><option>Buy-Side Liquidity ถูกเก็บ</option>
+            <option>EQH Sweep</option><option>EQL Sweep</option><option>ไม่มี</option></select></div>
+        <div class="form-group"><label>Premium/Discount Zone</label>
+          <select id="e-pd"><option value="">— เลือก —</option>
+            <option>Premium (เหนือ 50%)</option><option>Discount (ต่ำกว่า 50%)</option>
+            <option>Equilibrium</option></select></div>
+        <div class="form-group"><label>Wave Count</label>
+          <select id="e-wave"><option value="">— เลือก —</option>
+            <option>Wave 1</option><option>Wave 2</option><option>Wave 3</option>
+            <option>Wave 4</option><option>Wave 5</option>
+            <option>Wave A</option><option>Wave B</option><option>Wave C</option>
+            <option>Complex Correction</option></select></div>
+        <div class="form-group"><label>Wave Type</label>
+          <select id="e-wavetype"><option value="">— เลือก —</option>
+            <option>Impulse</option><option>Leading Diagonal</option><option>Ending Diagonal</option>
+            <option>Zigzag</option><option>Flat</option><option>Triangle</option>
+            <option>Double Three</option><option>Triple Three</option></select></div>
+        <div class="form-group"><label>Divergence</label>
+          <select id="e-div"><option value="">— เลือก —</option>
+            <option>Regular Bullish Div</option><option>Regular Bearish Div</option>
+            <option>Hidden Bullish Div</option><option>Hidden Bearish Div</option>
+            <option>Exaggerated Div</option><option>ไม่มี</option></select></div>
+        <div class="form-group"><label>Trend Confirmation</label>
+          <select id="e-trend"><option value="">— เลือก —</option>
+            <option>✅ ยืนยันแล้ว</option><option>⚠️ ยังไม่ยืนยัน</option><option>❌ ขัดแย้ง</option></select></div>
+        <div class="form-group"><label>ปฏิบัติตาม Plan?</label>
+          <select id="e-rule"><option value="">— เลือก —</option>
+            <option>✅ ทำตาม Plan ทั้งหมด</option>
+            <option>⚠️ ทำตาม Plan บางส่วน</option>
+            <option>❌ ออกนอก Plan</option></select></div>
+      </div>
+    </div>
     <div class="form-group" style="margin-bottom:16px">
       <label>บทเรียน / Lesson Learned</label>
       <textarea id="e-lesson" style="min-height:60px" placeholder="ได้เรียนรู้อะไรจากเทรดนี้?"></textarea>
@@ -906,17 +960,19 @@ let direction='BUY', editTid=null, editDirection='BUY', editShots=[];
 let currentShots=[], calYear=new Date().getFullYear(), calMonth=new Date().getMonth();
 
 // ═══════ THEME ═══════
+const THEME_ICONS = {dark:'🌙', light:'☀️', gold:'🥇'};
+const THEME_ORDER = ['dark','light','gold'];
 function initTheme(){
   const t=localStorage.getItem('tj-theme')||'dark';
   document.documentElement.setAttribute('data-theme',t);
-  document.getElementById('theme-btn').textContent=t==='dark'?'🌙':'☀️';
+  document.getElementById('theme-btn').textContent=THEME_ICONS[t]||'🌙';
 }
 document.getElementById('theme-btn').addEventListener('click',function(){
   const cur=document.documentElement.getAttribute('data-theme');
-  const next=cur==='dark'?'light':'dark';
+  const next=THEME_ORDER[(THEME_ORDER.indexOf(cur)+1)%THEME_ORDER.length];
   document.documentElement.setAttribute('data-theme',next);
   localStorage.setItem('tj-theme',next);
-  this.textContent=next==='dark'?'🌙':'☀️';
+  this.textContent=THEME_ICONS[next]||'🌙';
 });
 initTheme();
 
@@ -948,7 +1004,21 @@ function showToast(msg){
 }
 
 // ═══════ SAVE / LOAD ═══════
-function save(){localStorage.setItem('tj-trades',JSON.stringify(trades));}
+// คืนค่า true/false ว่าบันทึกสำเร็จจริงหรือไม่ — ผู้เรียกต้องเช็คค่านี้ก่อนเคลียร์ฟอร์ม/ปิด modal
+// เพื่อกันกรณี localStorage เต็มแล้วเทรดหายแบบไม่รู้ตัว
+function save(){
+  try{
+    localStorage.setItem('tj-trades',JSON.stringify(trades));
+    return true;
+  }catch(err){
+    console.error('save() failed:', err);
+    const isQuota = err && (err.name==='QuotaExceededError' || err.code===22 || err.code===1014);
+    showToast(isQuota
+      ? '❌ พื้นที่จัดเก็บเต็ม! ข้อมูลนี้ยังไม่ถูกบันทึก — ลบรูป/เทรดเก่า หรือ Export backup ก่อนลองใหม่'
+      : '❌ บันทึกข้อมูลล้มเหลว: '+(err && err.message ? err.message : 'unknown error'));
+    return false;
+  }
+}
 
 // ═══════ BALANCE ═══════
 function saveBalance(){
@@ -1189,11 +1259,24 @@ function saveTrade(){
     screenshots:currentShots.map(s=>({data:s.data,name:s.name})),
     updatedAt: Date.now(),
   };
-  if(editId){const i=trades.findIndex(x=>x.id===editId);if(i>=0)trades[i]=t;editId=null;}
-  else trades.push(t);
-  save();clearForm();updateQuickStats();checkBackupAlert();
-  showToast('✅ บันทึกเทรดเรียบร้อย');
-  localStorage.setItem('tj-lastexport',Date.now());
+  let _prevTrade=null,_prevIdx=-1,_wasEdit=!!editId,_wasNew=false;
+  if(_wasEdit){
+    _prevIdx=trades.findIndex(x=>x.id===editId);
+    if(_prevIdx>=0){_prevTrade=trades[_prevIdx];trades[_prevIdx]=t;}
+    editId=null;
+  } else {
+    trades.push(t);
+    _wasNew=true;
+  }
+  if(save()){
+    clearForm();updateQuickStats();checkBackupAlert();
+    showToast('✅ บันทึกเทรดเรียบร้อย');
+    localStorage.setItem('tj-lastexport',Date.now());
+  } else {
+    // บันทึกล้มเหลว — ย้อนกลับข้อมูลใน memory ให้ตรงกับที่บันทึกจริงจัง ฟอร์มยังคงค้างไว้ให้ลองใหม่โดยไม่เสียข้อมูลที่กรอก
+    if(_wasEdit && _prevIdx>=0 && _prevTrade) trades[_prevIdx]=_prevTrade;
+    else if(_wasNew) trades.pop();
+  }
 }
 
 var editId=null;
@@ -1376,12 +1459,18 @@ async function deleteSelected(){
   const ids=getCheckedIds();if(!ids.length)return;
   const ok=await showConfirm('ลบ '+ids.length+' รายการ?','ยืนยันการลบ','⚠️');
   if(!ok)return;
+  const _prevTrades=trades;
   trades=trades.filter(t=>!ids.includes(String(t.id)));
-  save();renderTable();updateQuickStats();showToast('ลบ '+ids.length+' รายการแล้ว');
+  if(save()){renderTable();updateQuickStats();showToast('ลบ '+ids.length+' รายการแล้ว');}
+  else{trades=_prevTrades;}
 }
 async function clearAll(){
   const ok=await showConfirm('ลบข้อมูลทั้งหมด?','ลบทั้งหมด','⚠️');
-  if(!ok)return;trades=[];save();renderTable();updateQuickStats();showToast('ล้างข้อมูลแล้ว');
+  if(!ok)return;
+  const _prevTrades=trades;
+  trades=[];
+  if(save()){renderTable();updateQuickStats();showToast('ล้างข้อมูลแล้ว');}
+  else{trades=_prevTrades;}
 }
 
 // ═══════ CONFIRM MODAL ═══════
@@ -1428,6 +1517,16 @@ function openEditModal(tid){
   document.getElementById('e-exit').value=t.exit||'';
   document.getElementById('e-pnl').value=t.pnl||'';
   document.getElementById('e-lesson').value=t.lesson||'';
+  document.getElementById('e-ms').value=t.ms||'';
+  document.getElementById('e-ob').value=t.ob||'';
+  document.getElementById('e-fvg').value=t.fvg||'';
+  document.getElementById('e-liq').value=t.liq||'';
+  document.getElementById('e-pd').value=t.pd||'';
+  document.getElementById('e-wave').value=t.wave||'';
+  document.getElementById('e-wavetype').value=t.wavetype||'';
+  document.getElementById('e-div').value=t.div||'';
+  document.getElementById('e-trend').value=t.trend||'';
+  document.getElementById('e-rule').value=t.rule||'';
   setEditStatus(t.status||'Open');
   renderEditShotPreview();
   const m=document.getElementById('edit-modal');
@@ -1457,15 +1556,30 @@ function setEditStatus(val){
 function saveEditTrade(){
   if(!editTid)return;
   const idx=trades.findIndex(t=>String(t.id)===String(editTid));if(idx<0)return;
+  const _prevTrade=trades[idx];
   trades[idx]={...trades[idx],
     exit:parseFloat(document.getElementById('e-exit').value)||null,
     pnl:parseFloat(document.getElementById('e-pnl').value)||null,
     status:document.getElementById('e-status').value,
     lesson:document.getElementById('e-lesson').value,
+    ms:document.getElementById('e-ms').value,
+    ob:document.getElementById('e-ob').value,
+    fvg:document.getElementById('e-fvg').value,
+    liq:document.getElementById('e-liq').value,
+    pd:document.getElementById('e-pd').value,
+    wave:document.getElementById('e-wave').value,
+    wavetype:document.getElementById('e-wavetype').value,
+    div:document.getElementById('e-div').value,
+    trend:document.getElementById('e-trend').value,
+    rule:document.getElementById('e-rule').value,
     screenshots:editShots,
     updatedAt: Date.now(),
   };
-  save();renderTable();updateQuickStats();closeEditModal();showToast('✅ แก้ไขเรียบร้อย');
+  if(save()){
+    renderTable();updateQuickStats();closeEditModal();showToast('✅ แก้ไขเรียบร้อย');
+  } else {
+    trades[idx]=_prevTrade; // ย้อนกลับ กันข้อมูลไม่ตรงกับที่บันทึกจริง — modal ยังเปิดอยู่ให้แก้ไข/ลองใหม่ได้
+  }
 }
 
 function showShotsModal(tid){
@@ -2124,68 +2238,6 @@ function exportCSV(customTrades){
   showToast('✅ Export CSV แล้ว ('+src.length+' รายการ)');
 }
 
-// ═══════ IMPORT CSV ═══════
-function importCSV(){document.getElementById('import-file').click();}
-function parseCSVLine(line) {
-  // parser ที่รองรับ comma ใน quoted fields และ escaped quotes
-  const result = [];
-  let cur = '';
-  let inQuote = false;
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i];
-    if (ch === '"') {
-      if (inQuote && line[i+1] === '"') { cur += '"'; i++; } // escaped quote ""
-      else inQuote = !inQuote;
-    } else if (ch === ',' && !inQuote) {
-      result.push(cur.trim()); cur = '';
-    } else {
-      cur += ch;
-    }
-  }
-  result.push(cur.trim());
-  return result;
-}
-
-function onImportFile(input){
-  const f = input.files[0]; if (!f) return;
-  const r = new FileReader();
-  r.onload = ev => {
-    const text = ev.target.result;
-    const lines = text.split(/\r?\n/).filter(l => l.trim());
-    if (lines.length < 2) { showToast('⚠️ ไฟล์ไม่ถูกต้อง (ต้องมีอย่างน้อย 2 แถว)'); return; }
-
-    const headers = parseCSVLine(lines[0]).map(h => h.replace(/"/g,'').trim());
-    if (!headers.includes('date') && !headers.includes('symbol')) {
-      showToast('⚠️ format ไม่ถูกต้อง — ต้องมี column "date" และ "symbol"'); return;
-    }
-
-    const imported = lines.slice(1).map(line => {
-      const vals = parseCSVLine(line);
-      const obj = {};
-      headers.forEach((h, i) => { obj[h] = (vals[i] || '').replace(/^"|"$/g,'').trim(); });
-      obj.id = parseInt(obj.id) || (Date.now() + Math.random());
-      ['entry','sl','tp','exit','lot','risk','pnl','rr'].forEach(k => {
-        if (obj[k] !== '' && obj[k] !== undefined) obj[k] = parseFloat(obj[k]) || null;
-      });
-      obj.screenshots = obj.screenshots ? [] : []; // ไม่ import รูปจาก CSV
-      return obj;
-    }).filter(t => t.symbol); // กรองแถวว่าง
-
-    const existIds = new Set(trades.map(t => String(t.id)));
-    const newOnes = imported.filter(t => !existIds.has(String(t.id)));
-    const dupCount = imported.length - newOnes.length;
-
-    trades = [...trades, ...newOnes];
-    save(); renderTable(); updateQuickStats();
-
-    let msg = '✅ Import ' + newOnes.length + ' รายการแล้ว';
-    if (dupCount > 0) msg += ' (ข้าม ' + dupCount + ' ซ้ำ)';
-    showToast(msg);
-  };
-  r.readAsText(f, 'UTF-8');
-  input.value = '';
-}
-
 // ═══════ IMPORT EXCEL (พร้อม Column Mapping) ═══════
 // ฟิลด์ของ Trade Journal ที่ผู้ใช้สามารถแมปคอลัมน์ Excel เข้ามาได้
 const IMPORT_TARGET_FIELDS = [
@@ -2528,10 +2580,15 @@ function confirmImportExcel(){
     return;
   }
 
+  const _prevTrades = trades;
   trades = [...trades, ...imported];
-  save(); renderTable(); updateQuickStats();
-  closeImportMapModal();
-  showToast('✅ Import จาก Excel สำเร็จ '+imported.length+' รายการ');
+  if(save()){
+    renderTable(); updateQuickStats();
+    closeImportMapModal();
+    showToast('✅ Import จาก Excel สำเร็จ '+imported.length+' รายการ');
+  } else {
+    trades = _prevTrades;
+  }
 }
 
 // ═══════ EXPORT EXCEL + ZIP ═══════
@@ -2999,8 +3056,9 @@ window.addEventListener('offline', ()=>{
 // ── Hook เข้ากับฟังก์ชัน save() เดิม เพื่อ auto-sync ทุกครั้งที่บันทึกเทรด ──
 const _originalSave = save;
 save = function(){
-  _originalSave();
-  triggerAutoSync();
+  const ok = _originalSave();
+  if(ok) triggerAutoSync();
+  return ok;
 };
 
 
