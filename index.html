@@ -194,6 +194,10 @@ tr:hover td{background:rgba(255,255,255,.02)}
 .status-pills{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}
 .status-pill{flex:1;min-width:60px;padding:9px 4px;border-radius:7px;border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer;font-family:inherit;font-size:12px;font-weight:500;transition:all .15s;text-align:center}
 
+.emo-chips-wrap{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.emo-chip{display:inline-flex;align-items:center;gap:5px;padding:6px 10px;border:1px solid var(--border);border-radius:16px;font-size:12px;cursor:pointer;background:var(--surface);color:var(--label)}
+.emo-chip input{accent-color:var(--accent)}
+
 /* LIGHTBOX */
 .lightbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:9999;align-items:center;justify-content:center;cursor:zoom-out}
 .lightbox.show{display:flex}
@@ -501,6 +505,7 @@ tr:hover td{background:rgba(255,255,255,.02)}
             <option>✅ ทำตาม Plan ทั้งหมด</option>
             <option>⚠️ ทำตาม Plan บางส่วน</option>
             <option>❌ ออกนอก Plan</option></select></div>
+        <div class="form-group full"><label>อารมณ์หลังเข้าไม้ (เลือกได้หลายค่า)</label><div class="emo-chips-wrap" id="f-emo-after-box"></div></div>
         <div class="form-group full"><label data-i18n="lbl_rationale">เหตุผลที่เข้าเทรด</label>
           <textarea id="f-rationale" placeholder="BOS H4 + OB M15 + FVG confirmed…"></textarea></div>
         <div class="form-group full"><label data-i18n="lbl_lesson">บทเรียน / Lesson Learned</label>
@@ -534,10 +539,15 @@ tr:hover td{background:rgba(255,255,255,.02)}
     <div class="table-header">
       <h2>ประวัติการเทรด</h2>
       <div class="table-controls">
+        <button class="btn-sm" onclick="openTrashModal()" style="color:var(--label)">🗑 ถังขยะ (<span id="trash-count">0</span>)</button>
+        <button class="btn-sm" onclick="exportBackupJSON()" style="color:var(--accent)">💾 Backup</button>
+        <button class="btn-sm" onclick="restoreBackupFile()" style="color:var(--gold)">♻ กู้คืน</button>
         <button class="btn-sm" onclick="importExcel()" style="color:var(--gold)">⬆ นำเข้าข้อมูล</button>
         <button class="btn-sm" onclick="openExportModal()" style="color:var(--accent)"><span data-i18n="btn_export">⬇ Export…</span></button>
+        <button class="btn-sm" onclick="showDupReport()" style="color:var(--blue)">🔍 ตรวจซ้ำ</button>
         <button class="btn-sm" onclick="clearAll()" style="color:var(--red)"><span data-i18n="btn_delall">🗑 ลบทั้งหมด</span></button>
         <input type="file" id="import-excel-file" accept=".xlsx,.xls,.csv" style="display:none" onchange="onImportExcelFile(this)">
+        <input type="file" id="restore-json-file" accept=".json" style="display:none" onchange="onRestoreJsonFile(this)">
       </div>
     </div>
     <div class="filter-row">
@@ -548,6 +558,9 @@ tr:hover td{background:rgba(255,255,255,.02)}
         <option value="">ทุกสถานะ</option>
         <option>Pending</option><option>Open</option><option>Win</option><option>Loss</option><option>BE</option>
       </select>
+      <select id="disp-tz" onchange="setDispTz(this.value)" style="max-width:150px">
+        <option value="Asia/Bangkok">เวลาไทย</option><option value="UTC">UTC</option>
+        <option value="America/New_York">นิวยอร์ก</option><option value="Europe/London">ลอนดอน</option></select>
       <select id="fil-dir" onchange="renderTable()">
         <option value="">BUY/SELL</option><option>BUY</option><option>SELL</option>
       </select>
@@ -555,6 +568,7 @@ tr:hover td{background:rgba(255,255,255,.02)}
     <div class="multi-bar" id="multi-bar">
       <span id="multi-count" style="font-size:13px;color:var(--accent);font-weight:600"></span>
       <button class="btn-sm" onclick="deleteSelected()" style="color:var(--red);border-color:var(--red)">🗑 ลบที่เลือก</button>
+      <button class="btn-sm" onclick="markSelectedUTC()" style="color:var(--gold)">🌐 ตั้งเป็น UTC</button>
       <button class="btn-sm" onclick="clearSelection()">✕ ยกเลิก</button>
     </div>
     <div style="overflow-x:auto">
@@ -606,6 +620,8 @@ tr:hover td{background:rgba(255,255,255,.02)}
     </div>
     <div class="chart-card"><h3>🎯 Win / Loss</h3><canvas id="donut-canvas" width="90" height="90" style="float:left;margin-right:14px"></canvas><div id="donut-legend" style="padding-top:4px"></div><div style="clear:both"></div></div>
     <div class="chart-card"><h3>📅 Session Performance</h3><div class="session-grid" id="session-grid"></div></div>
+    <div class="chart-card"><h3>🕒 เซกชั่นอัตโนมัติ (เวลาเปิดออเดอร์)</h3><div id="auto-session"></div></div>
+    <div class="chart-card"><h3>🧠 อารมณ์หลังเข้าไม้</h3><div id="emo-after-stats"></div></div>
     <div class="chart-card"><h3>💱 Symbol ที่เทรดบ่อย</h3><div id="symbol-bars"></div></div>
     <div class="chart-card"><h3>🏆 Symbol ที่ทำกำไร/ขาดทุน</h3><div id="symbol-pnl-list"></div></div>
     <div class="chart-card"><h3>🧠 อารมณ์ vs Win Rate</h3><div id="emotion-bars"></div></div>
@@ -658,6 +674,7 @@ tr:hover td{background:rgba(255,255,255,.02)}
     </div>
   </div>
   <div class="chart-card" style="margin-top:14px">
+    <div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button class="btn-sm" onclick="exportDailyCSV()" style="color:var(--accent)">⬇ Export รายวัน (CSV)</button></div>
     <h3>📊 สรุปเดือนนี้</h3>
     <div class="stats-grid" style="margin-bottom:0" id="cal-summary"></div>
   </div>
@@ -689,6 +706,10 @@ tr:hover td{background:rgba(255,255,255,.02)}
     </div>
     <input type="hidden" id="bias-conf" value="2">
 
+    <div class="form-group" style="margin-bottom:12px">
+      <label>อารมณ์รวมของวัน (ตั้งตอนเช้า)</label>
+      <select id="bias-mood"><option value="">— ไม่ระบุ —</option><option value="5">😄 ดีมาก</option><option value="4">🙂 ดี</option><option value="3">😐 เฉยๆ</option><option value="2">😕 ไม่ดี</option><option value="1">😫 แย่มาก</option></select>
+    </div>
     <div class="form-group" style="margin-bottom:12px">
       <label>Key Level / เหตุผล</label>
       <textarea id="bias-note" style="min-height:80px"
@@ -920,6 +941,10 @@ tr:hover td{background:rgba(255,255,255,.02)}
             <option>❌ ออกนอก Plan</option></select></div>
       </div>
     </div>
+    <div class="form-group" style="margin-bottom:14px">
+      <label>อารมณ์หลังเข้าไม้ (หลายค่า)</label>
+      <div class="emo-chips-wrap" id="e-emo-after-box"></div>
+    </div>
     <div class="form-group" style="margin-bottom:16px">
       <label>บทเรียน / Lesson Learned</label>
       <textarea id="e-lesson" style="min-height:60px" placeholder="ได้เรียนรู้อะไรจากเทรดนี้?"></textarea>
@@ -928,6 +953,15 @@ tr:hover td{background:rgba(255,255,255,.02)}
       <button class="btn-sec" id="edit-cancel-btn">ยกเลิก</button>
       <button class="btn-primary" onclick="saveEditTrade()" style="padding:10px 26px">💾 บันทึก</button>
     </div>
+  </div>
+</div>
+
+<!-- TRASH MODAL -->
+<div class="bias-overlay" id="trash-modal" onclick="if(event.target===this)closeTrashModal()">
+  <div class="bias-box" style="width:min(95vw,480px);max-height:85vh">
+    <h3>🗑 ถังขยะ <span style="font-size:11px;color:var(--muted)">เก็บไว้ 30 วัน</span></h3>
+    <div id="trash-list"></div>
+    <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn-sec" onclick="closeTrashModal()">ปิด</button></div>
   </div>
 </div>
 
@@ -1199,6 +1233,79 @@ function onStatusChange(){
   if(pnl)pnl.style.opacity=dim?'.5':'1';
 }
 
+// ═══════ V2 HELPERS (เวลา / ซ้ำ / session / อารมณ์หลังเข้า) ═══════
+const EMO_LIST=['😌 Calm / ใจเย็น','😤 FOMO / กลัวพลาด','😰 Anxious / กังวล','😡 Revenge / แก้แค้น','💪 Confident / มั่นใจ','😕 Hesitant / ลังเล','😴 เหนื่อย / ไม่มีสมาธิ','🤑 อยากได้เพิ่ม / Greedy'];
+const MOOD_EMO={1:'😫',2:'😕',3:'😐',4:'🙂',5:'😄'};
+function renderEmoChips(id,selected){
+  const box=document.getElementById(id); if(!box) return;
+  const sel=selected||[];
+  box.innerHTML=EMO_LIST.map(e=>'<label class="emo-chip"><input type="checkbox" value="'+e+'"'+(sel.includes(e)?' checked':'')+'> '+e+'</label>').join('');
+}
+function getChips(id){
+  return Array.from(document.querySelectorAll('#'+id+' input:checked')).map(x=>x.value);
+}
+// เวลาเปิดออเดอร์เป็น UTC (ms): รายการ manual = เวลาไทย (+07:00) เว้นแต่ตั้ง tz=UTC, รายการ import = UTC
+function toUtcMs(t){
+  if(!t||!t.date) return NaN;
+  const base=t.date.length===16?t.date+':00':t.date;
+  return Date.parse(base+(t.tz==='UTC'?'Z':'+07:00'));
+}
+function hourIn(ms,zone){
+  const p=new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'numeric',minute:'numeric',hourCycle:'h23'}).formatToParts(new Date(ms));
+  return +p.find(x=>x.type==='hour').value + (+p.find(x=>x.type==='minute').value)/60;
+}
+function sessionFromTrade(t){
+  const ms=toUtcMs(t); if(isNaN(ms)) return '';
+  const ldn=hourIn(ms,'Europe/London'), ny=hourIn(ms,'America/New_York'), tky=hourIn(ms,'Asia/Tokyo');
+  const ln=ldn>=8&&ldn<16.5, nyo=ny>=8&&ny<17;
+  if(ln&&nyo) return 'Overlap (LN+NY)';
+  if(ln) return 'London';
+  if(nyo) return 'New York';
+  if(tky>=9&&tky<17) return 'Asian';
+  return 'Off-hours';
+}
+// กุญแจตรวจซ้ำ: symbol + ทิศทาง + entry + lot + เวลาเปิด (UTC ถึงนาที)
+function dupKey(t){
+  const n=v=>Number(v||0).toFixed(3);
+  return [t.symbol,t.direction,n(t.entry),n(t.lot),Math.floor(toUtcMs(t)/60000)].join('|');
+}
+function showDupReport(){
+  const m={}; trades.forEach(t=>{const k=dupKey(t); m[k]=(m[k]||0)+1;});
+  const groups=Object.values(m).filter(v=>v>1);
+  const extra=groups.reduce((a,v)=>a+v-1,0);
+  showToast(extra ? '⚠️ พบซ้ำ '+groups.length+' กลุ่ม ('+extra+' แถวเกิน) — ยังไม่ได้ลบ' : '✅ ไม่พบรายการซ้ำ');
+}
+function markSelectedUTC(){
+  const ids=getCheckedIds(); if(!ids.length) return;
+  const _prev=trades;
+  trades=trades.map(t=>ids.includes(String(t.id))?{...t,tz:'UTC',updatedAt:Date.now()}:t);
+  if(save()){ renderTable(); renderStats(); showToast('✅ ตั้งเป็นเวลา UTC แล้ว '+ids.length+' รายการ'); }
+  else { trades=_prev; }
+}
+function renderAutoSession(data){
+  const el=document.getElementById('auto-session'); if(!el) return;
+  const closed=data.filter(t=>(t.status==='Win'||t.status==='Loss'||t.status==='BE') && t.pnl!=null);
+  const g={};
+  closed.forEach(t=>{
+    const s=/BTC/.test(t.symbol||'')?'BTC (24h)':(sessionFromTrade(t)||'ไม่ทราบเวลา');
+    if(!g[s]) g[s]={n:0,w:0,l:0,pnl:0};
+    g[s].n++; g[s].pnl+=t.pnl||0;
+    if(t.status==='Win') g[s].w++;
+    if(t.status==='Loss') g[s].l++;
+  });
+  const rows=Object.entries(g).sort((a,b)=>b[1].n-a[1].n);
+  el.innerHTML = rows.length ? rows.map(([s,v])=>{
+    const ok=v.n>=30;
+    const wr=(v.w+v.l)?Math.round(v.w/(v.w+v.l)*100)+'%':'—';
+    const col=v.pnl>=0?'var(--accent)':'var(--red)';
+    return '<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px;flex-wrap:wrap">'
+      +'<div style="min-width:110px;font-weight:600">'+s+'</div>'
+      +'<div style="color:'+col+';font-weight:700;min-width:90px">'+(v.pnl>=0?'+':'')+'$'+v.pnl.toFixed(2)+'</div>'
+      +'<div style="color:var(--muted)">'+v.n+' เทรด · WR '+wr+'</div>'
+      +'<div style="margin-left:auto;font-size:11px;color:'+(ok?'var(--accent)':'var(--gold)')+'">'+(ok?'✓ ตัวอย่างพอ':'ตัวอย่างน้อย (<30)')+'</div></div>';
+  }).join('') : '<div style="color:var(--muted);font-size:12px">ยังไม่มีข้อมูล</div>';
+}
+
 // ═══════ SAVE TRADE ═══════
 // ── DATE/TIME HELPERS (แยก date+time, ปุ่มลัด, จำเวลาล่าสุด) ──
 function pad2(n){return String(n).padStart(2,'0');}
@@ -1236,6 +1343,8 @@ function setQuickDate(offsetDays){
 }
 
 function saveTrade(){
+  if(window._savingTrade) return;
+  window._savingTrade=true; setTimeout(()=>{window._savingTrade=false;},600);
   syncDateTime(); // ให้แน่ใจว่า f-date อัปเดตล่าสุดก่อนอ่านค่า
   const sym=(document.getElementById('f-symbol').value||'').trim().toUpperCase();
   const en=parseFloat(document.getElementById('f-entry').value);
@@ -1257,8 +1366,15 @@ function saveTrade(){
     status:get('f-status'),emotion:get('f-emotion'),rule:get('f-rule'),
     rationale:get('f-rationale'),lesson:get('f-lesson'),
     screenshots:currentShots.map(s=>({data:s.data,name:s.name})),
+    tz:'Asia/Bangkok', source:'manual', emoAfter:getChips('f-emo-after-box'),
     updatedAt: Date.now(),
   };
+  const _known=Array.from(document.querySelectorAll('#tv-list option')).map(o=>o.value);
+  const symWarn=_known.length>0 && !_known.includes(t.symbol);
+  if(!editId){
+    const dk=dupKey(t);
+    if(trades.some(x=>dupKey(x)===dk)){ showToast('⚠️ มีเทรดซ้ำ (symbol/ทิศทาง/entry/lot/เวลาเปิดตรงกัน) — ยังไม่บันทึก'); return; }
+  }
   let _prevTrade=null,_prevIdx=-1,_wasEdit=!!editId,_wasNew=false;
   if(_wasEdit){
     _prevIdx=trades.findIndex(x=>x.id===editId);
@@ -1270,7 +1386,7 @@ function saveTrade(){
   }
   if(save()){
     clearForm();updateQuickStats();checkBackupAlert();
-    showToast('✅ บันทึกเทรดเรียบร้อย');
+    showToast(symWarn?'✅ บันทึกแล้ว (⚠️ Symbol ไม่อยู่ในรายการมาตรฐาน)':'✅ บันทึกเทรดเรียบร้อย');
     localStorage.setItem('tj-lastexport',Date.now());
   } else {
     // บันทึกล้มเหลว — ย้อนกลับข้อมูลใน memory ให้ตรงกับที่บันทึกจริงจัง ฟอร์มยังคงค้างไว้ให้ลองใหม่โดยไม่เสียข้อมูลที่กรอก
@@ -1286,7 +1402,7 @@ function clearForm(){
   ['f-session','f-tf','f-ms','f-ob','f-fvg','f-liq','f-pd','f-wave','f-wavetype','f-div','f-trend','f-emotion','f-rule']
     .forEach(id=>{const e=document.getElementById(id);if(e)e.selectedIndex=0;});
   document.getElementById('f-status').value='Pending';
-  setDir('BUY');editId=null;currentShots=[];renderShotPreview();
+  setDir('BUY');editId=null;currentShots=[];renderShotPreview();renderEmoChips('f-emo-after-box',[]);
   document.getElementById('save-btn').textContent='💾 บันทึกเทรด';
   document.getElementById('save-btn').style.background='';
   document.getElementById('form-title-label').textContent='บันทึกเทรดใหม่';
@@ -1411,7 +1527,7 @@ function renderTable(){
     return `<tr data-id="${tid}">
       <td style="text-align:center"><input type="checkbox" class="row-chk" data-id="${tid}" onchange="onRowCheck()" style="accent-color:var(--accent);cursor:pointer;width:14px;height:14px"></td>
       <td class="mono" style="color:var(--muted)">${i+1}</td>
-      <td style="font-size:11px;color:var(--label)">${(t.date||'').replace('T',' ')}</td>
+      <td style="font-size:11px;color:var(--label)">${fmtTradeTime(t)}</td>
       <td style="font-weight:700">${t.symbol||'—'}</td>
       <td><span class="badge ${t.direction==='BUY'?'badge-buy':'badge-sell'}">${t.direction||''}</span></td>
       <td class="mono">${t.entry||'—'}</td>
@@ -1528,6 +1644,7 @@ function openEditModal(tid){
   document.getElementById('e-trend').value=t.trend||'';
   document.getElementById('e-rule').value=t.rule||'';
   setEditStatus(t.status||'Open');
+  renderEmoChips('e-emo-after-box',t.emoAfter||[]);
   renderEditShotPreview();
   const m=document.getElementById('edit-modal');
   m.style.setProperty('display','flex','important');m.classList.add('show');
@@ -1573,6 +1690,7 @@ function saveEditTrade(){
     trend:document.getElementById('e-trend').value,
     rule:document.getElementById('e-rule').value,
     screenshots:editShots,
+    emoAfter:getChips('e-emo-after-box'),
     updatedAt: Date.now(),
   };
   if(save()){
@@ -1727,7 +1845,7 @@ function renderStats(){
   renderBars('emotion-bars',emoE,100,(_,v)=>v>=60?'var(--accent)':v>=40?'var(--gold)':'var(--red)');
 
   // Plan bars
-  const planWR={};data.forEach(t=>{if(!t.rule)return;const k=t.rule.includes('ทั้งหมด')?'✅ Plan':'t.rule.includes("บางส่วน")'?'⚠️ บางส่วน':'❌ นอก Plan';if(!planWR[k])planWR[k]={w:0,t:0};planWR[k].t++;if(t.status==='Win')planWR[k].w++;});
+  const planWR={};data.forEach(t=>{if(!t.rule)return;const k=t.rule.includes('ทั้งหมด')?'✅ Plan':t.rule.includes('บางส่วน')?'⚠️ บางส่วน':'❌ นอก Plan';if(!planWR[k])planWR[k]={w:0,t:0};planWR[k].t++;if(t.status==='Win')planWR[k].w++;});
   const planE=Object.entries(planWR).map(([k,v])=>[k,v.t?Math.round(v.w/v.t*100):0]);
   renderBars('plan-bars',planE,100,(k)=>k.includes('✅')?'var(--accent)':k.includes('⚠️')?'var(--gold)':'var(--red)');
 
@@ -1782,6 +1900,8 @@ function renderStats(){
     }
   }
 
+  renderAutoSession(data);
+  renderEmoAfterStats(data);
   renderPeriodSummary(data);
   renderBiasAccuracy();
 }
@@ -1796,7 +1916,7 @@ function renderBiasAccuracy(){
   const pnlByDay = {};
   trades.forEach(t=>{
     if(!t.date || !(t.status==='Win'||t.status==='Loss'||t.status==='BE')) return;
-    const day = t.date.slice(0,10);
+    const day = dayKey(t);
     pnlByDay[day] = (pnlByDay[day]||0) + (t.pnl||0);
   });
 
@@ -1974,7 +2094,7 @@ function renderCalendar(){
   const tradesByDay={};
   trades.forEach(t=>{
     if(!t.date)return;
-    const d=t.date.slice(0,10);
+    const d=dayKey(t);
     if(!tradesByDay[d])tradesByDay[d]=[];
     tradesByDay[d].push(t);
   });
@@ -1997,6 +2117,7 @@ function renderCalendar(){
       <div class="cd-num" style="${isToday?'color:var(--blue)':''}">${d}</div>
       ${dayTrades.length?`<div class="cd-pnl" style="color:${pnlCol}">${pnl>=0?'+':''}$${pnl.toFixed(0)}</div>
         <div style="font-size:10px;color:var(--muted)">${dayTrades.length} เทรด</div>`:''}
+      ${bias&&bias.mood?`<div style="font-size:12px;line-height:1">${MOOD_EMO[bias.mood]||''}</div>`:''}
       ${bias?`<div class="cal-bias-dot" style="background:${biasCol}" title="${biasEmoji} Bias: ${bias.dir}"></div>`:''}
     </div>`;
   }
@@ -2080,6 +2201,7 @@ function openBiasModal(dateStr){
   document.getElementById('bias-modal-date').textContent = 'Daily Bias — '+label;
   document.getElementById('bias-date-label').textContent = label;
   // โหลดข้อมูลเดิม
+  document.getElementById('bias-mood').value = b.mood||'';
   document.getElementById('bias-note').value = b.note||'';
   document.getElementById('bias-symbols').value = b.symbols||'';
   document.getElementById('bias-dir').value = b.dir||'';
@@ -2112,6 +2234,7 @@ function saveBias(){
     conf: document.getElementById('bias-conf').value,
     note: document.getElementById('bias-note').value,
     symbols: document.getElementById('bias-symbols').value,
+    mood: document.getElementById('bias-mood').value,
   };
   localStorage.setItem('tj-bias', JSON.stringify(saved));
   triggerAutoSync();
@@ -2228,7 +2351,7 @@ function doExport(type){
 function exportCSV(customTrades){
   const src = customTrades || trades;
   if(!src.length){showToast('⚠️ ไม่มีข้อมูล');return;}
-  const cols=['id','date','symbol','direction','session','tf','entry','sl','tp','exit','lot','risk','pnl','rr','ms','ob','fvg','liq','pd','wave','wavetype','div','trend','status','emotion','rule','rationale','lesson'];
+  const cols=['id','date','symbol','direction','session','tf','entry','sl','tp','exit','lot','risk','pnl','rr','ms','ob','fvg','liq','pd','wave','wavetype','div','trend','status','emotion','rule','rationale','lesson','emoAfter','tz','source'];
   const rows=[cols.join(','),...src.map(t=>cols.map(k=>`"${(t[k]||'').toString().replace(/"/g,'""')}"`).join(','))];
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'}));
@@ -2572,6 +2695,7 @@ function confirmImportExcel(){
       rationale: String(get('rationale')||''),
       lesson: String(get('lesson')||''),
       screenshots: [],
+      tz:'UTC', source:'import', emoAfter:[],
     };
   }).filter(Boolean);
 
@@ -2580,12 +2704,15 @@ function confirmImportExcel(){
     return;
   }
 
+  exportBackupJSON();
+  const keySet=new Set(trades.map(dupKey)); let skipped=0;
+  const fresh=imported.filter(t=>{const k=dupKey(t); if(keySet.has(k)){skipped++;return false;} keySet.add(k); return true;});
   const _prevTrades = trades;
-  trades = [...trades, ...imported];
+  trades = [...trades, ...fresh];
   if(save()){
     renderTable(); updateQuickStats();
     closeImportMapModal();
-    showToast('✅ Import จาก Excel สำเร็จ '+imported.length+' รายการ');
+    showToast('✅ นำเข้า '+fresh.length+' รายการ (ข้ามซ้ำ '+skipped+')');
   } else {
     trades = _prevTrades;
   }
@@ -3069,6 +3196,275 @@ syncDateTime();
 const savedBal=localStorage.getItem('tj-bal');
 if(savedBal)document.getElementById('starting-balance').value=savedBal;
 
+// ═══════ V3: ถังขยะ / Backup / รวมข้อมูลก่อนซิงก์ / โซนแสดงผล / สรุปรายวันและอารมณ์ ═══════
+const TRASH_DAYS=30;
+function getDispTz(){return localStorage.getItem('tj-disp-tz')||'Asia/Bangkok';}
+function setDispTz(z){localStorage.setItem('tj-disp-tz',z);renderTable();renderStats();renderCalendar();}
+function fmtTradeTime(t){
+  const ms=toUtcMs(t); if(isNaN(ms)) return (t.date||'').replace('T',' ');
+  const p=new Intl.DateTimeFormat('en-GB',{timeZone:getDispTz(),day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(ms));
+  const g=k=>p.find(x=>x.type===k).value;
+  return g('day')+'/'+g('month')+'/'+g('year')+' '+g('hour')+':'+g('minute');
+}
+function dayKey(t){
+  const ms=toUtcMs(t); if(isNaN(ms)) return (t.date||'').slice(0,10);
+  return new Intl.DateTimeFormat('en-CA',{timeZone:getDispTz()}).format(new Date(ms));
+}
+
+// ── ถังขยะ (soft delete) ──
+function getTrash(){try{return JSON.parse(localStorage.getItem('tj-trash')||'[]');}catch(e){return [];}}
+function setTrash(arr){
+  try{localStorage.setItem('tj-trash',JSON.stringify(arr));return true;}
+  catch(e){showToast('❌ พื้นที่เต็ม ไม่สามารถย้ายไปถังขยะได้');return false;}
+}
+function purgeTrash(){
+  const cut=Date.now()-TRASH_DAYS*86400000;
+  const before=getTrash(); const after=before.filter(x=>(x.deletedAt||0)>=cut);
+  if(after.length!==before.length) setTrash(after);
+  return after;
+}
+function pushTrashMany(kind,items){
+  const arr=purgeTrash(); const now=Date.now();
+  items.forEach(it=>arr.push({kind,item:it,deletedAt:now}));
+  return setTrash(arr);
+}
+function updateTrashBadge(){const b=document.getElementById('trash-count'); if(b) b.textContent=purgeTrash().length;}
+function openTrashModal(){renderTrashList(); document.getElementById('trash-modal').classList.add('show');}
+function closeTrashModal(){document.getElementById('trash-modal').classList.remove('show');}
+function renderTrashList(){
+  const el=document.getElementById('trash-list'); if(!el) return;
+  const all=purgeTrash();
+  if(!all.length){el.innerHTML='<div style="color:var(--muted);font-size:12px;text-align:center;padding:16px">ถังขยะว่าง</div>';return;}
+  el.innerHTML=all.map((x,idx)=>({x,idx})).reverse().map(({x,idx})=>{
+    const label=x.kind==='trade'
+      ?((x.item.symbol||'')+' · '+(x.item.direction||'')+' · '+fmtTradeTime(x.item))
+      :('เติม/ถอน $'+x.item.amount+' · '+(x.item.date||''));
+    return '<div style="display:flex;gap:8px;align-items:center;padding:8px;background:var(--surface);border:1px solid var(--border);border-radius:8px;font-size:12px;margin-bottom:6px">'
+      +'<div style="flex:1;min-width:0">'+label+'<div style="color:var(--muted);font-size:10px">ลบเมื่อ '+new Date(x.deletedAt).toLocaleString('th-TH')+'</div></div>'
+      +'<button class="btn-sm" onclick="restoreTrash('+idx+')" style="color:var(--accent)">คืนค่า</button>'
+      +'<button class="btn-sm" onclick="purgeTrashItem('+idx+')" style="color:var(--red)">ลบถาวร</button></div>';
+  }).join('');
+}
+function restoreTrash(idx){
+  const arr=purgeTrash(); const x=arr[idx]; if(!x) return;
+  arr.splice(idx,1); if(!setTrash(arr)) return;
+  if(x.kind==='trade'){
+    const item={...x.item,updatedAt:Date.now()};
+    if(!trades.some(t=>String(t.id)===String(item.id))) trades.push(item);
+    save();
+  } else {
+    const txs=getFundTxs(); if(!txs.some(t=>String(t.id)===String(x.item.id))) txs.push(x.item);
+    localStorage.setItem('tj-fundtx',JSON.stringify(txs)); triggerAutoSync();
+  }
+  refreshAllUI(); renderTrashList(); showToast('✅ คืนค่าแล้ว');
+}
+function purgeTrashItem(idx){
+  const arr=purgeTrash(); if(!arr[idx]) return;
+  arr.splice(idx,1); setTrash(arr); renderTrashList(); updateTrashBadge(); showToast('ลบถาวรแล้ว');
+}
+function refreshAllUI(){renderTable();updateQuickStats();renderStats();renderCalendar();renderBias();updateTrashBadge();}
+
+async function deleteSelected(){
+  const ids=getCheckedIds(); if(!ids.length) return;
+  const ok=await showConfirm('ย้าย '+ids.length+' รายการไปถังขยะ (กู้คืนได้ '+TRASH_DAYS+' วัน)','ยืนยันการลบ','🗑');
+  if(!ok) return;
+  const moved=trades.filter(t=>ids.includes(String(t.id)));
+  if(!pushTrashMany('trade',moved)) return;
+  const _prev=trades;
+  trades=trades.filter(t=>!ids.includes(String(t.id)));
+  if(save()){renderTable();updateQuickStats();updateTrashBadge();showToast('ย้าย '+moved.length+' รายการไปถังขยะแล้ว');}
+  else{
+    trades=_prev;
+    setTrash(purgeTrash().filter(x=>!(x.kind==='trade'&&ids.includes(String(x.item.id)))));
+  }
+}
+async function clearAll(){
+  const ok=await showConfirm('ย้ายเทรดทั้งหมดไปถังขยะ (กู้คืนได้ '+TRASH_DAYS+' วัน) ระบบจะดาวน์โหลด Backup JSON ให้ก่อน','ลบทั้งหมด','⚠️');
+  if(!ok) return;
+  exportBackupJSON();
+  const _prev=trades; const ids=_prev.map(t=>String(t.id));
+  if(!pushTrashMany('trade',_prev)) return;
+  trades=[];
+  if(save()){renderTable();updateQuickStats();updateTrashBadge();showToast('ย้ายทั้งหมดไปถังขยะแล้ว');}
+  else{
+    trades=_prev;
+    setTrash(purgeTrash().filter(x=>!(x.kind==='trade'&&ids.includes(String(x.item.id)))));
+  }
+}
+async function deleteFundTx(id){
+  const ok=await showConfirm('ย้ายรายการเติม/ถอนนี้ไปถังขยะ','ลบรายการนี้?','🗑');
+  if(!ok) return;
+  const txs=getFundTxs(); const item=txs.find(t=>String(t.id)===String(id)); if(!item) return;
+  if(!pushTrashMany('fund',[item])) return;
+  localStorage.setItem('tj-fundtx',JSON.stringify(txs.filter(t=>String(t.id)!==String(id))));
+  triggerAutoSync(); updateQuickStats(); renderStats(); updateTrashBadge(); showToast('✅ ย้ายไปถังขยะแล้ว');
+}
+
+// ── Backup JSON (รวมรูป + ถังขยะ) และกู้คืนจากไฟล์ ──
+function exportBackupJSON(){
+  const data={app:'trade-journal',version:3,exportedAt:new Date().toISOString(),trades,
+    fundTxs:getFundTxs(),bias:JSON.parse(localStorage.getItem('tj-bias')||'{}'),
+    startBal:getInitialBalance(),trash:getTrash()};
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  a.download='trade-journal-backup-'+new Date().toISOString().slice(0,10)+'.json';
+  a.click(); localStorage.setItem('tj-lastexport',Date.now());
+  showToast('💾 ดาวน์โหลด Backup JSON แล้ว');
+}
+function restoreBackupFile(){document.getElementById('restore-json-file').click();}
+async function onRestoreJsonFile(input){
+  const f=input.files[0]; input.value=''; if(!f) return;
+  let data; try{data=JSON.parse(await f.text());}catch(e){showToast('⚠️ ไฟล์อ่านไม่ได้');return;}
+  if(!data||data.app!=='trade-journal'||!Array.isArray(data.trades)){showToast('⚠️ ไม่ใช่ไฟล์ Backup ของ Trade Journal');return;}
+  const ok=await showConfirm('รวมข้อมูลจากไฟล์ ('+data.trades.length+' เทรด) เข้ากับข้อมูลปัจจุบัน ไม่ลบของเดิม ระบบจะสำรองข้อมูลปัจจุบันให้ก่อน','กู้คืนจากไฟล์','♻');
+  if(!ok) return;
+  exportBackupJSON();
+  if(mergeCore(data)){refreshAllUI(); triggerAutoSync(); showToast('✅ กู้คืนข้อมูลแล้ว');}
+}
+
+// ── รวมข้อมูลแบบไม่ยิง sync ซ้ำ (ใช้ทั้งกู้คืนไฟล์และซิงก์ Drive) ──
+function mergeCore(remote){
+  if(!remote||typeof remote!=='object') return false;
+  const rTrash=Array.isArray(remote.trash)?remote.trash:[];
+  const rTrades=Array.isArray(remote.trades)?remote.trades:[];
+  const rFund=Array.isArray(remote.fundTxs)?remote.fundTxs:[];
+  // 1) ถังขยะ: union เก็บเวลาลบล่าสุดของแต่ละรายการ
+  const tmap=new Map();
+  [...getTrash(),...rTrash].forEach(x=>{
+    if(!x||!x.item||!x.kind) return;
+    const k=x.kind+'|'+String(x.item.id), cur=tmap.get(k);
+    if(!cur||(x.deletedAt||0)>(cur.deletedAt||0)) tmap.set(k,x);
+  });
+  const deletedAt={};
+  tmap.forEach(x=>{ if(x.kind==='trade'){const id=String(x.item.id); deletedAt[id]=Math.max(deletedAt[id]||0,x.deletedAt||0);} });
+  // 2) เทรด: union เลือกเวอร์ชันที่แก้ล่าสุด แล้วตัดรายการที่ถูกลบหลังการแก้ไขล่าสุด
+  const lmap=new Map(trades.map(t=>[String(t.id),t]));
+  rTrades.forEach(rt=>{const k=String(rt.id), lt=lmap.get(k); if(!lt||(rt.updatedAt||0)>(lt.updatedAt||0)) lmap.set(k,rt);});
+  const merged=[];
+  lmap.forEach((t,k)=>{ if(deletedAt[k]!==undefined && deletedAt[k]>=(t.updatedAt||0)) return; merged.push(t); });
+  const live=new Set(merged.map(t=>String(t.id)));
+  const trashFinal=Array.from(tmap.values()).filter(x=>x.kind!=='trade'||!live.has(String(x.item.id)));
+  // 3) เติม/ถอน: union แล้วตัดรายการที่อยู่ในถังขยะ
+  const fmap=new Map(getFundTxs().map(t=>[String(t.id),t]));
+  rFund.forEach(t=>{if(!fmap.has(String(t.id))) fmap.set(String(t.id),t);});
+  const fundDeleted=new Set(trashFinal.filter(x=>x.kind==='fund').map(x=>String(x.item.id)));
+  const fundFinal=Array.from(fmap.values()).filter(t=>!fundDeleted.has(String(t.id)));
+  // 4) Bias รายวัน: เติมเฉพาะวันที่ยังไม่มี
+  const lb=JSON.parse(localStorage.getItem('tj-bias')||'{}');
+  const rb=(remote.bias&&typeof remote.bias==='object')?remote.bias:{};
+  Object.entries(rb).forEach(([k,v])=>{ if(!lb[k]) lb[k]=v; });
+  try{
+    trades=merged;
+    localStorage.setItem('tj-trades',JSON.stringify(trades));
+    localStorage.setItem('tj-fundtx',JSON.stringify(fundFinal));
+    localStorage.setItem('tj-bias',JSON.stringify(lb));
+    if(!setTrash(trashFinal)) return false;
+  }catch(e){ showToast('❌ รวมข้อมูลไม่สำเร็จ (พื้นที่เต็ม?)'); return false; }
+  if(remote.startBal && !localStorage.getItem('tj-bal-manually-set')){
+    localStorage.setItem('tj-bal',remote.startBal);
+    const el=document.getElementById('starting-balance'); if(el) el.value=remote.startBal;
+  }
+  return true;
+}
+function mergeRemoteData(remote){ if(mergeCore(remote)) refreshAllUI(); }
+
+// ── ซิงก์ Drive: รวมข้อมูลจาก Drive ก่อนเสมอ แล้วจึงอัปโหลดผลรวม (ไม่เขียนทับของอีกเครื่อง) ──
+async function syncToDrive(isManual){
+  if(!gdriveAccessToken){ if(isManual) showToast('⚠️ กรุณา Sign in ก่อน'); return; }
+  if(gdriveSyncing){ gdrivePendingSync=true; return; }
+  gdriveSyncing=true;
+  setGdriveButtonState('syncing','กำลังซิงก์...');
+  if(isManual) showSyncBar('🔄 กำลังรวมข้อมูลกับ Drive...');
+  try{
+    const fileId=await findOrCreateGdriveFile();
+    const r=await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`,{headers:{'Authorization':'Bearer '+gdriveAccessToken}});
+    if(r.ok){ const txt=await r.text(); if(txt&&txt.trim()) mergeCore(JSON.parse(txt)); }
+    const payload={app:'trade-journal',version:3,trades,fundTxs:getFundTxs(),
+      bias:JSON.parse(localStorage.getItem('tj-bias')||'{}'),startBal:getInitialBalance(),
+      trash:getTrash(),lastUpdated:Date.now(),deviceId:getDeviceId()};
+    const res=await fetch(`https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=media`,{
+      method:'PATCH',headers:{'Authorization':'Bearer '+gdriveAccessToken,'Content-Type':'application/json'},
+      body:JSON.stringify(payload)});
+    if(!res.ok) throw new Error('Upload failed: '+res.status);
+    setGdriveButtonState('connected','เชื่อมต่อแล้ว');
+    if(isManual) showSyncBar('✅ ซิงก์สำเร็จ',true); else hideSyncBar();
+    hideDebugPanel();
+    localStorage.setItem('tj-gdrive-lastsync',Date.now());
+    localStorage.removeItem('tj-gdrive-offline-queue');
+    refreshAllUI();
+  }catch(err){
+    console.error('Sync to Drive failed:', err);
+    setGdriveButtonState('error','ซิงก์ไม่สำเร็จ');
+    showSyncBar('⚠️ '+(err.message||'ไม่มีอินเทอร์เน็ต — บันทึกไว้ในเครื่อง จะซิงก์เมื่อออนไลน์'));
+    showDebugPanel(err,'syncToDrive (รวม/อัปโหลดข้อมูลกับ Drive)');
+    localStorage.setItem('tj-gdrive-offline-queue','1');
+  }finally{
+    gdriveSyncing=false;
+    if(gdrivePendingSync){ gdrivePendingSync=false; syncToDrive(); }
+  }
+}
+
+// ── สรุปรายวัน (Bias + อารมณ์ + ผลเทรด) ──
+function buildDailyRows(){
+  const bias=JSON.parse(localStorage.getItem('tj-bias')||'{}');
+  const days={};
+  const blank=()=>({n:0,pnl:0,w:0,c:0,offPlan:0,impulse:0,emo:{}});
+  trades.forEach(t=>{
+    const d=dayKey(t); if(!d) return;
+    const x=days[d]||(days[d]=blank());
+    x.n++; x.pnl+=t.pnl||0;
+    if(t.status==='Win'||t.status==='Loss'){x.c++; if(t.status==='Win') x.w++;}
+    if(t.rule&&t.rule.includes('ออกนอก')) x.offPlan++;
+    if(/FOMO|Revenge/.test(t.emotion||'')) x.impulse++;
+    (t.emoAfter||[]).forEach(e=>{x.emo[e]=(x.emo[e]||0)+1;});
+  });
+  const keys=new Set([...Object.keys(days),...Object.keys(bias)]);
+  return Array.from(keys).sort().map(d=>{
+    const x=days[d]||blank(); const b=bias[d]||{};
+    const topEmo=Object.entries(x.emo).sort((a,b)=>b[1]-a[1]).slice(0,3).map(e=>e[0]).join(' | ');
+    return {date:d, mood:b.mood||'', bias:b.dir||'', confidence:b.conf||'', symbols:b.symbols||'',
+      keyLevel:b.note||'', trades:x.n, pnl:+x.pnl.toFixed(2),
+      winRate:x.c?Math.round(x.w/x.c*100)+'%':'', offPlan:x.offPlan, impulsive:x.impulse, emoAfterTop:topEmo};
+  });
+}
+function exportDailyCSV(){
+  const rows=buildDailyRows();
+  if(!rows.length){showToast('⚠️ ไม่มีข้อมูลรายวัน');return;}
+  const cols=Object.keys(rows[0]);
+  const csv=[cols.join(','),...rows.map(r=>cols.map(c=>'"'+String(r[c]==null?'':r[c]).replace(/"/g,'""')+'"').join(','))].join('\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'}));
+  a.download='trade-journal-daily-'+new Date().toISOString().slice(0,10)+'.csv';
+  a.click();
+  showToast('✅ Export รายวันแล้ว ('+rows.length+' วัน)');
+}
+
+// ── สถิติอารมณ์หลังเข้าไม้ ──
+function renderEmoAfterStats(data){
+  const el=document.getElementById('emo-after-stats'); if(!el) return;
+  const closed=data.filter(t=>t.status==='Win'||t.status==='Loss'||t.status==='BE');
+  const g={};
+  closed.forEach(t=>(t.emoAfter||[]).forEach(e=>{
+    const x=g[e]||(g[e]={n:0,w:0,l:0,pnl:0});
+    x.n++; x.pnl+=t.pnl||0;
+    if(t.status==='Win') x.w++;
+    if(t.status==='Loss') x.l++;
+  }));
+  const rows=Object.entries(g).sort((a,b)=>b[1].n-a[1].n);
+  el.innerHTML=rows.length ? rows.map(([e,v])=>{
+    const wr=(v.w+v.l)?Math.round(v.w/(v.w+v.l)*100)+'%':'—';
+    const col=v.pnl>=0?'var(--accent)':'var(--red)';
+    return '<div style="display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--border);font-size:12px;flex-wrap:wrap">'
+      +'<div style="min-width:150px">'+e+'</div>'
+      +'<div style="color:'+col+';font-weight:700;min-width:80px">'+(v.pnl>=0?'+':'')+'$'+v.pnl.toFixed(2)+'</div>'
+      +'<div style="color:var(--muted)">'+v.n+' เทรด · WR '+wr+'</div>'
+      +(v.n<20?'<div style="margin-left:auto;font-size:11px;color:var(--gold)">ตัวอย่างน้อย</div>':'')+'</div>';
+  }).join('') : '<div style="color:var(--muted);font-size:12px">ยังไม่มีข้อมูลอารมณ์หลังเข้าไม้</div>';
+}
+
+renderEmoChips('f-emo-after-box',[]);
+document.getElementById('disp-tz').value=getDispTz();
+updateTrashBadge();
 // เริ่มระบบ Google Drive Sync
 initGoogleDrive();
 // ═══ LANGUAGE SYSTEM ═══
