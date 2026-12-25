@@ -977,6 +977,8 @@ tr:hover td{background:rgba(255,255,255,.02)}
 <div class="bias-overlay" id="trash-modal" onclick="if(event.target===this)closeTrashModal()">
   <div class="bias-box" style="width:min(95vw,480px);max-height:85vh">
     <h3>🗑 ถังขยะ <span style="font-size:11px;color:var(--muted)">เก็บไว้ 30 วัน</span></h3>
+    <div id="storage-info" style="font-size:11px;color:var(--muted);margin-bottom:8px"></div>
+    <div style="margin-bottom:10px"><button class="btn-sm" onclick="emptyTrash()" style="color:var(--red)">ล้างถังขยะทั้งหมด (ถาวร)</button></div>
     <div id="trash-list"></div>
     <div style="display:flex;justify-content:flex-end;margin-top:12px"><button class="btn-sec" onclick="closeTrashModal()">ปิด</button></div>
   </div>
@@ -3081,6 +3083,7 @@ function updateTrashBadge(){const b=document.getElementById('trash-count'); if(b
 function openTrashModal(){renderTrashList(); document.getElementById('trash-modal').classList.add('show');}
 function closeTrashModal(){document.getElementById('trash-modal').classList.remove('show');}
 function renderTrashList(){
+  updateStorageInfo();
   const el=document.getElementById('trash-list'); if(!el) return;
   const all=purgeTrash();
   if(!all.length){el.innerHTML='<div style="color:var(--muted);font-size:12px;text-align:center;padding:16px">ถังขยะว่าง</div>';return;}
@@ -3119,28 +3122,30 @@ async function deleteSelected(){
   const ok=await showConfirm('ย้าย '+ids.length+' รายการไปถังขยะ (กู้คืนได้ '+TRASH_DAYS+' วัน)','ยืนยันการลบ','🗑');
   if(!ok) return;
   const moved=trades.filter(t=>ids.includes(String(t.id)));
-  if(!pushTrashMany('trade',moved)) return;
   const _prev=trades;
   trades=trades.filter(t=>!ids.includes(String(t.id)));
-  if(save()){renderTable();updateQuickStats();updateTrashBadge();showToast('ย้าย '+moved.length+' รายการไปถังขยะแล้ว');}
-  else{trades=_prev; undoTrash('trade',ids);}
+  if(!writeArr('tj-trades',trades)){ trades=_prev; return; }
+  if(!pushTrashMany('trade',moved)){ trades=_prev; writeArr('tj-trades',_prev); return; }
+  triggerAutoSync();
+  renderTable();updateQuickStats();updateTrashBadge();showToast('ย้าย '+moved.length+' รายการไปถังขยะแล้ว');
 }
 async function clearAll(){
   const ok=await showConfirm('ย้ายเทรดทั้งหมดไปถังขยะ (กู้คืนได้ '+TRASH_DAYS+' วัน) ระบบจะดาวน์โหลด Backup JSON ให้ก่อน','ลบทั้งหมด','⚠️');
   if(!ok) return;
   exportBackupJSON();
-  const _prev=trades; const ids=_prev.map(t=>String(t.id));
-  if(!pushTrashMany('trade',_prev)) return;
+  const _prev=trades;
   trades=[];
-  if(save()){renderTable();updateQuickStats();updateTrashBadge();showToast('ย้ายทั้งหมดไปถังขยะแล้ว');}
-  else{trades=_prev; undoTrash('trade',ids);}
+  if(!writeArr('tj-trades',trades)){ trades=_prev; return; }
+  if(!pushTrashMany('trade',_prev)){ trades=_prev; writeArr('tj-trades',_prev); return; }
+  triggerAutoSync();
+  renderTable();updateQuickStats();updateTrashBadge();showToast('ย้ายทั้งหมดไปถังขยะแล้ว');
 }
 async function deleteFundTx(id){
   const ok=await showConfirm('ย้ายรายการเติม/ถอนนี้ไปถังขยะ','ลบรายการนี้?','🗑');
   if(!ok) return;
   const txs=getFundTxs(); const item=txs.find(t=>String(t.id)===String(id)); if(!item) return;
-  if(!pushTrashMany('fund',[item])) return;
-  localStorage.setItem('tj-fundtx',JSON.stringify(txs.filter(t=>String(t.id)!==String(id))));
+  if(!writeArr('tj-fundtx',txs.filter(t=>String(t.id)!==String(id)))) return;
+  if(!pushTrashMany('fund',[item])){ writeArr('tj-fundtx',txs); return; }
   triggerAutoSync(); updateQuickStats(); renderStats(); updateTrashBadge(); showToast('✅ ย้ายไปถังขยะแล้ว');
 }
 
@@ -3404,6 +3409,7 @@ function renderTable(){
   const empty=document.getElementById('empty-msg');
   if(!filtered.length){tbody.innerHTML='';empty.style.display='block';updateMultiBar();return;}
   empty.style.display='none';
+  const _all=filtered.length; filtered=filtered.slice(0,tableLimit);
   tbody.innerHTML=filtered.map((t,i)=>{
     const tid=String(t.id);
     const d=dinfo.info[tid];
@@ -3436,7 +3442,7 @@ function renderTable(){
       +'<td style="text-align:center">'+(hasShots?'<span style="color:var(--blue);cursor:pointer;font-size:12px" onclick="showShotsModal(\''+tid+'\')">🖼 '+t.screenshots.length+'</span>':'—')+'</td>'
       +'<td style="text-align:center"><button class="btn-edit" data-id="'+tid+'" style="background:var(--surface);border:1px solid var(--border);color:var(--blue);cursor:pointer;font-size:14px;padding:5px 9px;border-radius:6px">✏️</button></td>'
       +'</tr>';
-  }).join('');
+  }).join('') + (_all>tableLimit ? '<tr><td colspan="20" style="text-align:center;padding:12px"><button class="btn-sm" onclick="tableLimit+=200;renderTable()" style="color:var(--blue)">แสดงเพิ่ม (เหลืออีก '+(_all-tableLimit)+' แถว)</button></td></tr>' : '');
   updateMultiBar();
 }
 
@@ -3575,6 +3581,24 @@ function initLock(){
     document.getElementById('lock-screen').style.display='flex';
     setTimeout(()=>{const i=document.getElementById('lock-input'); if(i) i.focus();},100);
   }
+}
+
+// ── ความจุ / ล้างถังขยะ / ตัวแปรแบ่งหน้า ──
+let tableLimit=200;
+function storageKB(){
+  let n=0; for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i); n+=(k.length+(localStorage.getItem(k)||'').length)*2;}
+  return Math.round(n/1024);
+}
+function updateStorageInfo(){
+  const el=document.getElementById('storage-info'); if(!el) return;
+  el.textContent='พื้นที่ที่ใช้ประมาณ '+storageKB()+' KB จากประมาณ 5,120 KB · ถังขยะ '+purgeTrash().length+' รายการ';
+}
+async function emptyTrash(){
+  const n=purgeTrash().length;
+  if(!n){showToast('ถังขยะว่างอยู่แล้ว');return;}
+  const ok=await showConfirm('ลบถาวร '+n+' รายการในถังขยะ กู้คืนไม่ได้ (ป้ายลบยังอยู่ จึงไม่ทำให้รายการกลับมา)','ล้างถังขยะ','⚠️');
+  if(!ok) return;
+  setTrash([]); renderTrashList(); updateTrashBadge(); showToast('ล้างถังขยะแล้ว');
 }
 
 renderEmoChips('f-emo-after-box',[]);
