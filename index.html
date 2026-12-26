@@ -545,6 +545,9 @@ tr:hover td{background:rgba(255,255,255,.02)}
         <button class="btn-sm" onclick="restoreBackupFile()" style="color:var(--gold)">♻ กู้คืน</button>
         <button class="btn-sm" onclick="importExcel()" style="color:var(--gold)">⬆ นำเข้าข้อมูล</button>
         <button class="btn-sm" onclick="openExportModal()" style="color:var(--accent)"><span data-i18n="btn_export">⬇ Export…</span></button>
+        <button class="btn-sm" onclick="recalcAllFromPrices()" style="color:var(--gold)">🧮 คำนวณจากราคา</button>
+        <button class="btn-sm" onclick="backfillRR()" style="color:var(--gold)">🧮 คำนวณ R:R</button>
+        <button class="btn-sm" onclick="showAudit()" style="color:var(--blue)">🔎 ตรวจความสอดคล้อง</button>
         <button class="btn-sm" onclick="mergePartialGroups()" style="color:var(--gold)">🧩 รวมปิดบางส่วน</button>
         <button class="btn-sm" onclick="autoFixLegacyTz()" style="color:var(--gold)">🕒 ปรับเวลาอัตโนมัติ</button>
         <button class="btn-sm" onclick="showDupReport()" style="color:var(--blue)">🔍 ตรวจซ้ำ</button>
@@ -1372,7 +1375,7 @@ function saveTrade(){
     tz:'Asia/Bangkok', source:'manual', emoAfter:getChips('f-emo-after-box'),
     updatedAt: Date.now(),
   };
-  stampUtc(t); t.schemaVersion=3;
+  stampUtc(t); t.schemaVersion=3; applyPrices(t);
   const _known=Array.from(document.querySelectorAll('#tv-list option')).map(o=>o.value);
   const symWarn=_known.length>0 && !_known.includes(t.symbol);
   if(!editId){
@@ -1621,6 +1624,7 @@ function saveEditTrade(){
     emoAfter:getChips('e-emo-after-box'),
     updatedAt: Date.now(),
   };
+  applyPrices(trades[idx]);
   if(save()){
     renderTable();updateQuickStats();closeEditModal();showToast('✅ แก้ไขเรียบร้อย');
   } else {
@@ -3339,6 +3343,8 @@ function mergeParts(arr){
   base.lot=+lots.toFixed(2);
   base.exit=exitAvg?+exitAvg.toFixed(3):null;
   if(withPnl.length){ base.pnl=+pnl.toFixed(2); base.status=pnl>0?'Win':pnl<0?'Loss':'BE'; }
+  base.sl=(sorted.find(t=>t.sl!=null)||{}).sl??base.sl;
+  base.tp=(sorted.find(t=>t.tp!=null)||{}).tp??base.tp;
   base.partials=sorted.length;
   base.updatedAt=Date.now();
   return base;
@@ -3347,7 +3353,7 @@ function groupImportedPartials(list){
   const byT={}, out=[];
   list.forEach(t=>{ if(t.ticket){(byT[String(t.ticket)]=byT[String(t.ticket)]||[]).push(t);} else out.push(t); });
   Object.values(byT).forEach(arr=>out.push(arr.length>1?mergeParts(arr):arr[0]));
-  return out.map(t=>{ t.schemaVersion=3; return stampUtc(t); });
+  return out.map(t=>{ t.schemaVersion=3; if(!t.rr) t.rr=computeRR(t); applyPrices(t); return stampUtc(t); });
 }
 // หาออเดอร์เก่าที่ปิดหลายส่วน: symbol+ทิศทาง+entry+เวลาเปิด (UTC นาที) ตรงกัน และ lot ต่างกันทุกแถว
 function findOldPartialGroups(){
@@ -3434,7 +3440,7 @@ function renderTable(){
       +'<td class="mono">'+(t.lot||'—')+'</td>'
       +'<td class="mono" style="color:var(--red)">'+(t.risk?t.risk+'%':'—')+'</td>'
       +'<td class="'+pnlC+'">'+pnlS+'</td>'
-      +'<td class="mono" style="color:var(--gold)">'+(t.rr||'—')+'</td>'
+      +'<td class="mono" style="color:var(--gold)">'+(t.rr||'—')+(t.rrReal!=null?'<div style="font-size:10px;color:'+(t.rrReal>=0?'var(--accent)':'var(--red)')+'">จริง '+(t.rrReal>=0?'+':'')+t.rrReal.toFixed(2)+'R</div>':'')+'</td>'
       +'<td style="font-size:11px;color:var(--blue)">'+(t.wave||'—')+'</td>'
       +'<td style="font-size:11px">'+(t.ob||'—')+'</td>'
       +'<td><span class="badge '+stBadge+'">'+(t.status||'—')+'</span></td>'
@@ -3599,6 +3605,94 @@ async function emptyTrash(){
   const ok=await showConfirm('ลบถาวร '+n+' รายการในถังขยะ กู้คืนไม่ได้ (ป้ายลบยังอยู่ จึงไม่ทำให้รายการกลับมา)','ล้างถังขยะ','⚠️');
   if(!ok) return;
   setTrash([]); renderTrashList(); updateTrashBadge(); showToast('ล้างถังขยะแล้ว');
+}
+
+// ═══════ V7: R:R อัตโนมัติ / ตรวจความสอดคล้องของตัวคำนวณ ═══════
+function computeRR(t){
+  const en=Number(t.entry), sl=Number(t.sl), tp=Number(t.tp);
+  if(!en||!sl||!tp||en===sl) return '';
+  return '1 : '+(Math.abs(tp-en)/Math.abs(en-sl)).toFixed(2);
+}
+function backfillRR(){
+  let n=0;
+  const upd=trades.map(t=>{ if(t.rr) return t; const r=computeRR(t); if(!r) return t; n++; return {...t,rr:r,updatedAt:Date.now()}; });
+  if(!n){showToast('✅ ทุกเทรดที่มี SL/TP มี R:R แล้ว');return;}
+  showConfirm('จะคำนวณ R:R ให้ '+n+' รายการ จาก Entry, SL, TP (ดาวน์โหลด Backup ให้ก่อน)','คำนวณ R:R','🧮').then(ok=>{
+    if(!ok) return;
+    exportBackupJSON();
+    const _prev=trades; trades=upd;
+    if(save()){refreshAllUI(); showToast('✅ คำนวณ R:R แล้ว '+n+' รายการ');}
+    else trades=_prev;
+  });
+}
+function auditTrades(){
+  const r={rrMissing:0,exitMissing:0,pnlMissing:0,statusSign:0,pnlMismatch:[],dup:0,legacyTz:countLegacyTz(trades)};
+  trades.forEach(t=>{
+    const closed=t.status==='Win'||t.status==='Loss'||t.status==='BE';
+    if(closed && t.exit==null) r.exitMissing++;
+    if(closed && t.pnl==null) r.pnlMissing++;
+    if(t.status==='Win' && t.pnl!=null && t.pnl<0) r.statusSign++;
+    if(t.status==='Loss' && t.pnl!=null && t.pnl>0) r.statusSign++;
+    if(!t.rr && computeRR(t)) r.rrMissing++;
+    if(t.exit!=null && t.entry && t.lot && t.pnlBroker!=null){
+      const exp=calcPnL(Number(t.entry),Number(t.exit),Number(t.lot),(t.symbol||'').toUpperCase(),t.direction==='BUY'?1:-1);
+      if(exp!=null && Math.abs(exp-t.pnlBroker)>Math.max(0.5,Math.abs(t.pnlBroker)*0.02))
+        r.pnlMismatch.push(t.symbol+' '+fmtTradeTime(t)+' สูตร '+exp.toFixed(2)+' โบรกเกอร์ '+t.pnlBroker);
+    }
+  });
+  r.dup=Object.values(dupInfo(trades).info).filter(x=>!x.keep).length;
+  return r;
+}
+function showAudit(){
+  const r=auditTrades();
+  const lines=[
+    'R:R ขาดหาย (มี SL/TP แต่ไม่มีค่า): '+r.rrMissing,
+    'Exit ขาดหายในรายการที่ปิดแล้ว: '+r.exitMissing,
+    'P&L ขาดหายในรายการที่ปิดแล้ว: '+r.pnlMissing,
+    'สถานะขัดกับ P&L: '+r.statusSign,
+    'P&L ไม่ตรงกับสูตร: '+r.pnlMismatch.length,
+    'แถวซ้ำที่ควรลบ: '+r.dup,
+    'ยังไม่ระบุโซนเวลา: '+r.legacyTz
+  ];
+  const ex=r.pnlMismatch.slice(0,5).map(x=>'• '+x).join('\n');
+  alert('ผลการตรวจความสอดคล้อง\n'+lines.join('\n')+(ex?'\n\nตัวอย่าง P&L ไม่ตรงสูตร:\n'+ex:''));
+}
+
+// ═══════ V8: กำไร/ขาดทุน และ R จากราคาเข้า-ออกจริง ═══════
+// P&L คำนวณจาก Entry, Exit, Lot และขนาดสัญญาของสินค้า (ตรงกับ Exness ทุกรายการที่ตรวจ)
+// เก็บค่าที่โบรกเกอร์รายงานไว้ใน pnlBroker เพื่อเทียบ
+function pnlFromPrices(t){
+  if(t.entry==null||t.exit==null||!t.lot) return null;
+  return calcPnL(Number(t.entry),Number(t.exit),Number(t.lot),(t.symbol||'').toUpperCase(),t.direction==='BUY'?1:-1);
+}
+// R จริง = ระยะที่วิ่งไปจริง ÷ ระยะ SL (ไม่ต้องใช้ TP)
+function realR(t){
+  const en=Number(t.entry), sl=Number(t.sl), ex=Number(t.exit);
+  if(!en||!sl||ex==null||en===sl) return null;
+  return (t.direction==='BUY'?1:-1)*(ex-en)/Math.abs(en-sl);
+}
+function applyPrices(t){
+  const p=pnlFromPrices(t);
+  if(p!=null){
+    if(t.pnlBroker===undefined) t.pnlBroker=(t.pnl==null?null:t.pnl);
+    t.pnl=+p.toFixed(2);
+    if(t.exit!=null) t.status=t.pnl>0?'Win':t.pnl<0?'Loss':'BE';
+  }
+  const r=realR(t);
+  t.rrReal=r==null?null:+r.toFixed(2);
+  return t;
+}
+function recalcAllFromPrices(){
+  const cnt=trades.filter(t=>pnlFromPrices(t)!=null||realR(t)!=null).length;
+  if(!cnt){showToast('ไม่มีเทรดที่คำนวณจากราคาได้');return;}
+  showConfirm('จะคำนวณ P&L และ R จริงจากราคาเข้า-ออกให้ '+cnt+' รายการ (ดาวน์โหลด Backup ให้ก่อน) ค่าโบรกเกอร์จะถูกเก็บไว้เทียบ','คำนวณจากราคา','🧮').then(ok=>{
+    if(!ok) return;
+    exportBackupJSON();
+    const _prev=trades;
+    trades=trades.map(t=>applyPrices({...t,updatedAt:Date.now()}));
+    if(save()){refreshAllUI(); showToast('✅ คำนวณจากราคาแล้ว '+cnt+' รายการ');}
+    else trades=_prev;
+  });
 }
 
 renderEmoChips('f-emo-after-box',[]);
