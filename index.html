@@ -326,7 +326,7 @@ tr:hover td{background:rgba(255,255,255,.02)}
     <div class="stat-card"><div class="stat-label">Win Rate</div><div class="stat-value green" id="s-winrate">—</div><div class="stat-sub">อัตราชนะ</div></div>
     <div class="stat-card"><div class="stat-label">Total P&L</div><div class="stat-value" id="s-pnl">$0</div><div class="stat-sub">กำไร/ขาดทุนรวม</div></div>
     <div class="stat-card"><div class="stat-label">Max DD</div><div class="stat-value red" id="s-mdd">—</div><div class="stat-sub">Max Drawdown</div></div>
-    <div class="stat-card"><div class="stat-label">Avg R:R</div><div class="stat-value gold" id="s-rr">—</div><div class="stat-sub">Risk:Reward เฉลี่ย</div></div>
+    <div class="stat-card"><div class="stat-label">Avg R:R</div><div class="stat-value gold" id="s-rr">—</div><div class="stat-sub" id="s-rr-sub">Risk:Reward เฉลี่ย</div></div>
     <div class="stat-card"><div class="stat-label">Trades</div><div class="stat-value" id="s-trades">0</div><div class="stat-sub">จำนวนเทรด</div></div>
   </div>
 
@@ -538,20 +538,25 @@ tr:hover td{background:rgba(255,255,255,.02)}
   <div class="table-wrap">
     <div class="table-header">
       <h2>ประวัติการเทรด</h2>
-      <div class="table-controls">
+      <div class="table-controls" style="flex-wrap:wrap;gap:6px;align-items:center">
         <button class="btn-sm" onclick="openTrashModal()" style="color:var(--label)">🗑 ถังขยะ (<span id="trash-count">0</span>)</button>
         <button class="btn-sm" onclick="exportBackupJSON()" style="color:var(--accent)">💾 Backup</button>
-        <button class="btn-sm" onclick="setPinFlow()" style="color:var(--label)">🔒 PIN</button>
-        <button class="btn-sm" onclick="restoreBackupFile()" style="color:var(--gold)">♻ กู้คืน</button>
         <button class="btn-sm" onclick="importExcel()" style="color:var(--gold)">⬆ นำเข้าข้อมูล</button>
         <button class="btn-sm" onclick="openExportModal()" style="color:var(--accent)"><span data-i18n="btn_export">⬇ Export…</span></button>
-        <button class="btn-sm" onclick="recalcAllFromPrices()" style="color:var(--gold)">🧮 คำนวณจากราคา</button>
-        <button class="btn-sm" onclick="backfillRR()" style="color:var(--gold)">🧮 คำนวณ R:R</button>
         <button class="btn-sm" onclick="showAudit()" style="color:var(--blue)">🔎 ตรวจความสอดคล้อง</button>
-        <button class="btn-sm" onclick="mergePartialGroups()" style="color:var(--gold)">🧩 รวมปิดบางส่วน</button>
-        <button class="btn-sm" onclick="autoFixLegacyTz()" style="color:var(--gold)">🕒 ปรับเวลาอัตโนมัติ</button>
-        <button class="btn-sm" onclick="showDupReport()" style="color:var(--blue)">🔍 ตรวจซ้ำ</button>
-        <button class="btn-sm" onclick="clearAll()" style="color:var(--red)"><span data-i18n="btn_delall">🗑 ลบทั้งหมด</span></button>
+        <details style="display:inline-block">
+          <summary class="btn-sm" style="list-style:none;cursor:pointer;color:var(--label)">⚙ เครื่องมือ ▾</summary>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding:8px;background:var(--surface);border:1px solid var(--border);border-radius:8px">
+          <button class="btn-sm" onclick="restoreBackupFile()" style="color:var(--gold)">♻ กู้คืน</button>
+          <button class="btn-sm" onclick="setPinFlow()" style="color:var(--label)">🔒 PIN</button>
+          <button class="btn-sm" onclick="recalcAllFromPrices()" style="color:var(--gold)">🧮 คำนวณจากราคา</button>
+          <button class="btn-sm" onclick="backfillRR()" style="color:var(--gold)">🧮 คำนวณ R:R</button>
+          <button class="btn-sm" onclick="mergePartialGroups()" style="color:var(--gold)">🧩 รวมปิดบางส่วน</button>
+          <button class="btn-sm" onclick="autoFixLegacyTz()" style="color:var(--gold)">🕒 ปรับเวลาอัตโนมัติ</button>
+          <button class="btn-sm" onclick="showDupReport()" style="color:var(--blue)">🔍 ตรวจซ้ำ</button>
+          <button class="btn-sm" onclick="clearAll()" style="color:var(--red)"><span data-i18n="btn_delall">🗑 ลบทั้งหมด</span></button>
+          </div>
+        </details>
         <input type="file" id="import-excel-file" accept=".xlsx,.xls,.csv" style="display:none" onchange="onImportExcelFile(this)">
         <input type="file" id="restore-json-file" accept=".json" style="display:none" onchange="onRestoreJsonFile(this)">
       </div>
@@ -610,6 +615,9 @@ tr:hover td{background:rgba(255,255,255,.02)}
     <div class="stat-card"><div class="stat-label">Avg Loss</div><div class="stat-value red" id="st-avgloss">—</div></div>
     <div class="stat-card"><div class="stat-label">Max Drawdown</div><div class="stat-value red" id="st-mdd">—</div></div>
     <div class="stat-card"><div class="stat-label">Expectancy</div><div class="stat-value" id="st-exp">—</div></div>
+    <div class="stat-card"><div class="stat-label">Avg R:R แผน</div><div class="stat-value gold" id="st-rr-plan">—</div><div class="stat-sub">จาก TP/SL ที่วางไว้</div></div>
+    <div class="stat-card"><div class="stat-label">Avg R จริง</div><div class="stat-value" id="st-rr-real">—</div><div class="stat-sub">จากราคาเข้า-ออกจริง</div></div>
+    <div class="stat-card"><div class="stat-label">ชนะ (R จริง &gt; 0)</div><div class="stat-value green" id="st-rr-win">—</div><div class="stat-sub">เฉพาะรายการปิดแล้ว</div></div>
     <div class="stat-card"><div class="stat-label">Best Trade</div><div class="stat-value green" id="st-best">—</div></div>
     <div class="stat-card"><div class="stat-label">Worst Trade</div><div class="stat-value red" id="st-worst">—</div></div>
   </div>
@@ -1485,7 +1493,7 @@ function updateQuickStats(){
   pnlEl.className='stat-value '+(total>=0?'green':'red');
   document.getElementById('s-trades').textContent=trades.length;
   const rrs=trades.filter(t=>t.rr).map(t=>parseFloat(t.rr.replace('1 : ',''))).filter(r=>!isNaN(r));
-  document.getElementById('s-rr').textContent=rrs.length?'1 : '+(rrs.reduce((a,b)=>a+b,0)/rrs.length).toFixed(2):'—';
+  updateRRCards(trades);
   // MDD
   let peak=bal,mdd=0,run=bal;
   trades.slice().sort((a,b)=>new Date(a.date)-new Date(b.date)).forEach(t=>{
@@ -1836,6 +1844,7 @@ function renderStats(){
   renderAutoSession(data);
   renderEmoAfterStats(data);
   renderEmoSession(data);
+  renderRRCards(data);
   renderPeriodSummary(data);
   renderBiasAccuracy();
 }
@@ -3693,6 +3702,33 @@ function recalcAllFromPrices(){
     if(save()){refreshAllUI(); showToast('✅ คำนวณจากราคาแล้ว '+cnt+' รายการ');}
     else trades=_prev;
   });
+}
+
+// ═══════ V10: สถิติ R (แผน / จริง) ทั้งหน้าแรกและหน้าสถิติ ═══════
+function rrStats(list){
+  const avg=a=>a.length?a.reduce((s,x)=>s+x,0)/a.length:null;
+  const plan=list.map(t=>{const m=/1 : ([\d.]+)/.exec(t.rr||''); return m?parseFloat(m[1]):null;}).filter(x=>x!=null);
+  const real=list.map(t=>t.rrReal).filter(x=>x!=null);
+  const closed=list.filter(t=>t.rrReal!=null && (t.status==='Win'||t.status==='Loss'||t.status==='BE'));
+  const winPct=closed.length?Math.round(closed.filter(t=>t.rrReal>0).length/closed.length*100):null;
+  return {planAvg:avg(plan),planN:plan.length,realAvg:avg(real),realN:real.length,winPct,closedN:closed.length};
+}
+function fmtSigned(x){return (x>=0?'+':'')+x.toFixed(2)+'R';}
+function updateRRCards(list){
+  const s=rrStats(list);
+  const el=document.getElementById('s-rr');
+  if(el) el.textContent=s.planAvg!=null?'1 : '+s.planAvg.toFixed(2):'—';
+  const sub=document.getElementById('s-rr-sub');
+  if(sub) sub.textContent=s.realAvg!=null
+    ? 'แผน ('+s.planN+' เทรด) · จริง '+fmtSigned(s.realAvg)+' ('+s.realN+' เทรด)'
+    : 'Risk:Reward เฉลี่ย';
+}
+function renderRRCards(data){
+  const s=rrStats(data);
+  const set=(id,v,cls)=>{const e=document.getElementById(id); if(e){e.textContent=v; if(cls) e.className='stat-value '+cls;}};
+  set('st-rr-plan', s.planAvg!=null?'1 : '+s.planAvg.toFixed(2):'—', 'gold');
+  set('st-rr-real', s.realAvg!=null?fmtSigned(s.realAvg):'—', s.realAvg!=null?(s.realAvg>=0?'green':'red'):'');
+  set('st-rr-win', s.winPct!=null?s.winPct+'%':'—', 'green');
 }
 
 renderEmoChips('f-emo-after-box',[]);
